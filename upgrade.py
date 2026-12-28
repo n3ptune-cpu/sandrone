@@ -7,7 +7,6 @@ import os
 import pathlib
 import re
 import shutil
-import socket
 import stat
 import subprocess
 import tempfile
@@ -100,6 +99,25 @@ def process_env(binary):
         if sep and k.decode('ascii', 'ignore') in allowed:
             env[k.decode('ascii')] = v.decode('utf-8')
     return pid, env
+
+def check_listener(host, port, pid, runner=run):
+    """Check the exact service-owned socket without bypassing a proxy-only firewall."""
+    output = runner(['ss', '-H', '-ltnp'], timeout=10)
+    expected_ip = ipaddress.ip_address(host)
+    for line in output.splitlines():
+        fields = line.split(None, 5)
+        if len(fields) != 6 or fields[0] != 'LISTEN':
+            continue
+        endpoint, sep, local_port = fields[3].rpartition(':')
+        if not sep or local_port != str(port):
+            continue
+        try:
+            actual_ip = ipaddress.ip_address(endpoint.strip('[]'))
+        except ValueError:
+            continue
+        if actual_ip == expected_ip and re.search(r'\bpid='+str(pid)+r'(?=[,)])', fields[5]):
+            return
+    raise ValueError(f'Cannot verify listener {host}:{port} owned by service PID {pid}; inspect ss -ltnp and the service journal')
 
 def check_idle(values, runner=run):
     ss = json.loads(runner(['noca','-o','json','sandbox','list'], timeout=60)).get('sandboxes')
@@ -226,7 +244,7 @@ def main():
         raise ValueError('Run interactively as the existing unprivileged Sandrone operator')
     home=pathlib.Path.home()
     os.environ['PATH']=str(home/'.local/opt/go1.26.12/bin')+':'+str(home/'.local/bin')+':'+os.environ['PATH']
-    for cmd in ('go','noca','systemctl','openssl'):
+    for cmd in ('go','noca','systemctl','openssl','ss'):
         if not shutil.which(cmd):
             raise ValueError(f'Missing executable: {cmd}')
     choices=[p for p in (home/'src/NSX-Sandrone',home/'src/Sandrone') if p.is_dir()]
@@ -248,11 +266,12 @@ def main():
     if old!=expected or version_key(version)<=version_key(old):
         raise ValueError(f'Expected upgrade from {expected}, found {old}; target {version}')
     ctl('is-active','--quiet',SERVICE)
-    _,runtime=process_env(binary)
+    pid,runtime=process_env(binary)
     if runtime.get('CONSOLE_SECRET_FILE')!=str(cfg/'password'):
         raise ValueError('Unexpected service secret-file location; manual migration needed')
     values=deployment_from(dest,runtime)
     host,port=validate_deployment(values)
+    check_listener(host,port,pid)
     envfile=cfg/'deployment.env'
     exists_env=check_envfile(envfile,values)
     dropdir=home/'.config/systemd/user'/f'{SERVICE}.d'
@@ -301,13 +320,13 @@ def main():
             ctl('start',SERVICE)
             time.sleep(2)
             ctl('is-active','--quiet',SERVICE)
-            _,after=process_env(binary)
+            new_pid,after=process_env(binary)
             if any(after.get(k)!=v for k,v in values.items()):
                 raise ValueError('Effective deployment settings changed after restart')
             if after.get('CONSOLE_SECRET_FILE')!=str(cfg/'password'):
                 raise ValueError('Service secret-file location changed')
-            with socket.create_connection((host,port),timeout=5):
-                pass
+            check_listener(host,port,new_pid)
+            print('Verified service-owned listener; test HTTPS through the existing reverse proxy.',flush=True)
         except BaseException:
             print('Upgrade failed; restoring prior application and settings.',flush=True)
             if stopped:

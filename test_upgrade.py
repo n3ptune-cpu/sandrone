@@ -1,5 +1,5 @@
 import json, pathlib, tempfile, unittest
-from upgrade import deployment_from, environment_text, check_envfile, check_idle, check_schedules, source_version, validate_deployment
+from upgrade import deployment_from, environment_text, check_envfile, check_idle, check_schedules, source_version, validate_deployment, check_listener
 
 class UpgradeTest(unittest.TestCase):
     def setUp(self):
@@ -44,6 +44,20 @@ class UpgradeTest(unittest.TestCase):
             return json.dumps(sandboxes if args[1]=='-o' else {'tasks':[{'state':'running'}]})
         with self.assertRaises(ValueError):
             check_idle(self.values,busy)
+    def test_proxy_only_listener(self):
+        def runner(args, **kw):
+            self.assertEqual(args, ['ss','-H','-ltnp'])
+            return 'LISTEN 0 4096 192.0.2.20:17890 0.0.0.0:* users:(("sandrone",pid=321,fd=3))\n'
+        check_listener('192.0.2.20',17890,321,runner)
+        for host,port,pid in [('127.0.0.1',17890,321),('192.0.2.20',17891,321),('192.0.2.20',17890,32)]:
+            with self.assertRaises(ValueError):
+                check_listener(host,port,pid,runner)
+        def ipv6(args, **kw):
+            return 'LISTEN 0 4096 [2001:db8::1]:17890 [::]:* users:(("sandrone",pid=321,fd=3))\n'
+        check_listener('2001:db8::1',17890,321,ipv6)
+        for line in ('LISTEN 0 4096 0.0.0.0:17890 0.0.0.0:* users:(("sandrone",pid=321,fd=3))', 'LISTEN 0 4096 192.0.2.20:17890 0.0.0.0:*'):
+            with self.assertRaises(ValueError):
+                check_listener('192.0.2.20',17890,321,lambda *a, **k: line)
     def test_schedules(self):
         p=self.root/'schedules.json'
         check_schedules(self.root)
