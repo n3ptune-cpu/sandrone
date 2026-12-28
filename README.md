@@ -1,6 +1,22 @@
-# Sandrone v0.8.0 — Agent workspace and management
+# Sandrone — Agent workspace and management
+
+Current development candidate: v0.9.0-dev.2. Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
 
 A management UI for the actual NOCA installation, not a second agent runtime. Builds on v0.5.0 (NOCA v0.0.2, native regular sandboxes). It preserves the original deployment, HTTPS authentication, model routes, VNC password, task history, and operator user service.
+
+
+## Current project status
+
+**v0.9.0-dev.2** is the current development checkpoint; the v0.8.0 baseline remains on `main`.
+
+- Tested application commit: [3845002](https://github.com/n3ptune-cpu/sandrone/commit/3845002273a0f29668ae8c1eedd52702a4ce8ea3).
+- [GitHub CI](https://github.com/n3ptune-cpu/sandrone/actions/runs/52387557851) passed, including Go tests, Python tests, syntax checks, Linux amd64/arm64 builds, the Docker build/export job and migration packaging.
+- The migration was exercised on an existing Linux installation. Preflight, build and upstream VNC authentication succeeded. The first attempted upgrade rolled back after a direct TCP readiness probe timed out behind a proxy-only firewall. The corrected upgrade verified the service-owned listener and reported successful installation.
+- Post-upgrade HTTPS login, interactive desktop/agent operation, binary uploads, live transfers, and OpenWebUI confirmations were not independently verified. These optional integration checks are deferred, not passed.
+- No signed release or v1.0 stable release is published. Windows and macOS targets remain experimental. Docker packaging is build-only, not a complete containerized runtime. The updater is CLI-based and requires separately provisioned signing trust.
+
+No further migration is needed for an installation already reporting v0.9.0-dev.2. Retain the private rollback directory. Do not copy deployment configuration or credentials into the repository.
+
 
 ## Desktop targets
 
@@ -47,7 +63,7 @@ The development harness ran offline with interface stubs for external libraries,
 
 Tasks → Manage archive previews terminal tasks and archives or restores up to 100 selected runs. Archived tasks are excluded from recent and default task lists. A changed revision or unfinished task cannot be archived. Conversation and delegated request references are protected. Native NOCA v0.0.2 explicitly rejects `task destroy`: this is reversible UI cleanup, not disk reclamation. NOCA task databases, audit logs, and upstream credentials remain intact. Activity → Clear display clears the visible events for the current selection; Refresh events reloads them. Export visible log and the task Report link export the available activity and completed task result respectively; these are not arbitrary remote filesystem artifacts.
 
-The composer supports a small UTF-8 text attachment (up to 3 KB), supplied as context data inside the task query. It is not a remote file upload, is persisted as part of the task query, and is subject to the query-size limit. Images, binary files and arbitrary remote artifact downloads are not supported.
+The composer supports a small UTF-8 text attachment (up to 3 KB), supplied as context data inside the task query. It is not a remote file upload, is persisted as part of the task query, and is subject to the query-size limit. At v0.7, images and binary files were not supported; see the v0.9 section below for the newer upload path. Arbitrary remote artifact downloads remain unsupported.
 
 Schedules runs one-time, daily (24-hour UTC), or weekly (7-day UTC) requests. A schedule is bound to the exact workspace and uses manual tool approvals. The scheduler checks every 30 seconds; missed and busy occurrences are skipped, not queued for replay. If dispatch cannot be confirmed, the schedule is disabled instead of retried. Disabling/deleting a schedule does not stop a previously dispatched run. Scheduled tasks and existing console operations share the native execution gate; independent NOCA CLI users are not covered by this lock. The service must stay running for schedules to be checked. All authorized operators can manage schedules.
 
@@ -55,7 +71,7 @@ For an encrypted same-installation settings backup, finish or stop all tasks and
 
 Large windows retain independent sidebar, composer, selected task and activity scrolling; smaller windows use one page scrollbar. Repeated identical task/activity polling responses no longer replace the displayed content. The layout has been checked with Chromium at 1920×1080, 1366×768, 1280×640, 900×700 and 390×844 using synthetic task/activity content. Live VNC, real dependency integration tests and live scheduled execution remain deployment checks. Offline unit tests use stubs for external libraries, not production substitutes. The upgrade retains the pinned dependency lock and noVNC bundle and runs real Go tests before installing.
 
-Remaining for a public stable release: native-runtime run/log deletion, binary/image attachment transport and remote artifact downloads, direct approval controls in OpenWebUI, remote controller provisioning and authenticated monitoring, live credential encryption, multi-user workspace authorization, in-app updater, supported container deployment and release CI. GitHub repository creation and publishing have not been performed. Existing deployments should use the upgrade installer; new deployments use `install.sh` against an existing pinned NOCA installation.
+Remaining for a public stable release: native-runtime run/log deletion, binary/image attachment transport and remote artifact downloads, direct approval controls in OpenWebUI, remote controller provisioning and authenticated monitoring, live credential encryption, multi-user workspace authorization, in-app updater, supported container deployment and release CI. This was the historical v0.7 roadmap; the repository and CI now exist, and the current status above supersedes this list. Existing deployments should use the upgrade installer; new deployments use `install.sh` against an existing pinned NOCA installation.
 
 ## v0.8.0 — Multi-platform administration
 
@@ -64,4 +80,12 @@ Remaining for a public stable release: native-runtime run/log deletion, binary/i
 - `encrypt-vnc.py`: optional systemd user-credential migration for the primary and secondary VNC passwords on the Linux operator. Stop Sandrone and finish tasks first. All ciphertext is round-trip verified before deleting active plaintext. Future secondary viewer edits use encrypted storage once the primary password is encrypted. This is host/user-bound encryption, not a defense against compromise of the live operator account. Old backups may contain plaintext; OIDC client secrets, local login password, SSH keys and unrelated credentials are not migrated. `backup-settings.py` supports the new files, verifies systemd decryption before backup/restore and retains its same-host restriction. Keep independent recovery access; do not roll back to an older binary without restoring the appropriate previous plaintext credentials.
 - OpenWebUI delegation responses include a direct authenticated Sandrone task URL. The integration token remains submission/read-only; users still explicitly approve within Sandrone.
 - `TARGETS.md` and `register-target.py`: guided Windows x64 controller registration through NOCA's signed-release SSH setup. Requires a prepared, isolated Windows VM and trusted public host key. It is not a VM provisioner and is not verified against a live Windows target yet. NOCA v0.0.2's Linux-to-Linux managed registration restriction remains; standalone Linux controllers are unchanged.
-- `RELEASE.md` and `.github/workflows/ci.yml`: source publication and build/test artifact workflow. No public repository or release was created and the workflow has not run. The actual dependency/OIDC tests run on the target during upgrade; the local development tests used API stubs for unavailable external libraries.
+- `RELEASE.md` and `.github/workflows/ci.yml`: source publication and build/test artifact workflow. The public repository now exists and the workflow has passed; signed release publication remains outstanding. The actual dependency/OIDC tests run on the target during upgrade; the local development tests used API stubs for unavailable external libraries.
+
+## v0.9 development: files and transfer history
+
+Administrators can upload one nonempty file up to 8 MiB into a ready, idle native sandbox. Small UTF-8 files (up to 3 KB) are still inline context; other inputs use NOCA's signed native sandbox upload interface and receive a unique path and SHA-256 receipt. Files are untrusted data, not executable instructions. Removing the composer attachment does not delete the already uploaded sandbox file. The reverse proxy needs an 8 MiB request limit. Activity → Export transfers downloads the broker's task transfer metadata, not arbitrary sandbox or target files. Native transfer still requires configured SSH/SFTP credentials and the host relay; NOCA v0.0.2 has no general sandbox download CLI. These development changes require live integration testing.
+
+## Optional in-chat OpenWebUI review (experimental)
+
+Use a trusted private administrator-only OpenWebUI tool. After configuring delegation, run `python3 configure-review.py` as the operator and store its separate secret in `SANDRONE_REVIEW_TOKEN`. This is a privileged review credential, not model input. The Python tool requires an OpenWebUI admin with a live chat confirmation and will only submit a decision after an affirmative dialog result. Sandrone rechecks the exact request fingerprint (task, request ID, revision and complete approval arguments). Only one pending ordinary browser, computer or terminal approval is accepted; unknown tools, artifact transfers, recovery, clarification and multiple pending requests require Sandrone's own interface. Revocation or delegation rotation prevents new review requests. Keep the tool private and do not share the token. This implementation trusts the OpenWebUI server and review token holder; it is not proof of human consent at the API boundary. Do not review the same task simultaneously with an external CLI. Live OpenWebUI testing is still required.

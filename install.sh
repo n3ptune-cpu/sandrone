@@ -18,8 +18,9 @@ UPSTREAM=$(realpath -- "$UPSTREAM")
 mkdir -p "$HOME/src" "$HOME/.local/bin" "$HOME/.config/systemd/user"
 WORK=$(mktemp -d "$HOME/src/.sandrone-install.XXXXXX"); trap 'rm -rf -- "$WORK"' EXIT
 export WORK ROOT
-python3 - <<'PY'
-import ipaddress, json, os, pathlib, re, secrets, subprocess, getpass, shlex
+python3 - 3<&0 <<'PY'
+import ipaddress, json, os, pathlib, re, secrets, subprocess, getpass, shlex, sys
+sys.stdin=os.fdopen(3)
 w=pathlib.Path(os.environ['WORK']); cfg=w/'config';cfg.mkdir(mode=0o700)
 ss=json.loads(subprocess.check_output(['noca','-o','json','sandbox','list'],timeout=60))['sandboxes']
 choices=[]
@@ -54,7 +55,7 @@ print('Sandrone origin:', 'https://'+host);print('Configure the reverse proxy an
 PY
 STAGE="$WORK/source"; mkdir "$STAGE"
 # Copy only release files, not user configuration or secrets.
-cp "$ROOT"/*.go "$ROOT"/go.mod "$ROOT"/README.md "$ROOT"/TARGETS.md "$ROOT"/RELEASE.md "$ROOT"/windows-readiness.ps1 "$ROOT"/install.sh "$ROOT"/nginx-example.conf "$ROOT"/*.py "$ROOT"/.gitignore "$STAGE/"
+cp "$ROOT"/*.go "$ROOT"/go.mod "$ROOT"/VERSION "$ROOT"/UPGRADE_FROM "$ROOT"/README.md "$ROOT"/TARGETS.md "$ROOT"/RELEASE.md "$ROOT"/windows-readiness.ps1 "$ROOT"/install.sh "$ROOT"/Dockerfile.build "$ROOT"/.dockerignore "$ROOT"/nginx-example.conf "$ROOT"/*.py "$ROOT"/.gitignore "$STAGE/"
 cp -a "$ROOT/web" "$STAGE/"
 if [ -d "$ROOT/.github" ]; then cp -a "$ROOT/.github" "$STAGE/"; fi
 cp -a "$UPSTREAM/internal/vmdashboard/assets/vendor/novnc" "$STAGE/web/"

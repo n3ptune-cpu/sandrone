@@ -104,6 +104,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid host", 403)
 		return
 	}
+	if r.URL.Path == "/integration/v1/review" {
+		reviewHandler(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/integration/") {
 		integrationHandler(w, r)
 		return
@@ -151,6 +155,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/api/input-upload":
+		if r.Method == "POST" {
+			uploadInput(w, r)
+			return
+		}
+	case "/api/transfers":
+		if r.Method == "GET" {
+			transferHistory(w, r)
+			return
+		}
 	case "/api/access":
 		if r.Method == "GET" || r.Method == "POST" {
 			accessHandler(w, r)

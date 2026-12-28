@@ -14,6 +14,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Package unsigned migration installer
+        run: |
+          python3 build_release.py --output-dir release-candidate
+          bash -n release-candidate/*-upgrade.sh
+          bash release-candidate/*-upgrade.sh --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandrone-unsigned-upgrade
+          path: release-candidate/
       - name: Acquire pinned upstream source for embedded noVNC
         shell: bash
         run: |
@@ -33,6 +42,7 @@ jobs:
           go test -mod=readonly ./...
           node --check web/app.js
           python3 -m py_compile *.py
+          python3 -m unittest -v test_release_update test_upgrade
           bash -n install.sh
       - name: Linux builds
         run: |
@@ -45,3 +55,15 @@ jobs:
         with:
           name: sandrone-linux-builds
           path: dist/
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build-only container export
+        run: |
+          docker buildx build -f Dockerfile.build --platform linux/amd64 --output type=local,dest=container-dist .
+          (cd container-dist && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandrone-container-build
+          path: container-dist/

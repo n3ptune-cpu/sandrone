@@ -20,3 +20,12 @@ __pycache__/
 /access.json
 /*.cred
 /.credential-*
+
+# Release signing keys must remain outside the repository.
+/*.pem
+/*.key
+/release-signing.*
+/dist/
+
+/review.json
+/.review-*
