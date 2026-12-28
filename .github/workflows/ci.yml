@@ -1,0 +1,47 @@
+name: Sandrone build and test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Acquire pinned upstream source for embedded noVNC
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch v0.0.2 https://github.com/NVIDIA/NOCA.git "$RUNNER_TEMP/noca"
+          test "$(git -C "$RUNNER_TEMP/noca" rev-parse HEAD)" = 0807956d52a0da2664259973ceb5d1e9122dd00f
+          if [ ! -f web/novnc/core/rfb.js ]; then cp -a "$RUNNER_TEMP/noca/internal/vmdashboard/assets/vendor/novnc" web/; fi
+          test -f web/novnc/core/rfb.js
+          if [ ! -f go.sum ]; then cp "$RUNNER_TEMP/noca/go.sum" go.sum; fi
+          go mod tidy
+        env:
+          GOPROXY: https://proxy.golang.org
+          GOSUMDB: sum.golang.org
+          GOPRIVATE: ''
+      - name: Tests and syntax checks
+        run: |
+          go test -mod=readonly ./...
+          node --check web/app.js
+          python3 -m py_compile *.py
+          bash -n install.sh
+      - name: Linux builds
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -mod=readonly -trimpath -o "dist/sandrone-linux-$arch" .
+          done
+          (cd dist && sha256sum sandrone-linux-* > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandrone-linux-builds
+          path: dist/
