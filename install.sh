@@ -54,7 +54,7 @@ print('Sandrone origin:', 'https://'+host);print('Configure the reverse proxy an
 PY
 STAGE="$WORK/source"; mkdir "$STAGE"
 # Copy only release files, not user configuration or secrets.
-cp "$ROOT"/*.go "$ROOT"/go.mod "$ROOT"/VERSION "$ROOT"/README.md "$ROOT"/TARGETS.md "$ROOT"/RELEASE.md "$ROOT"/windows-readiness.ps1 "$ROOT"/install.sh "$ROOT"/nginx-example.conf "$ROOT"/*.py "$ROOT"/.gitignore "$STAGE/"
+cp "$ROOT"/*.go "$ROOT"/go.mod "$ROOT"/VERSION "$ROOT"/UPGRADE_FROM "$ROOT"/README.md "$ROOT"/TARGETS.md "$ROOT"/RELEASE.md "$ROOT"/windows-readiness.ps1 "$ROOT"/install.sh "$ROOT"/Dockerfile.build "$ROOT"/.dockerignore "$ROOT"/nginx-example.conf "$ROOT"/*.py "$ROOT"/.gitignore "$STAGE/"
 cp -a "$ROOT/web" "$STAGE/"
 if [ -d "$ROOT/.github" ]; then cp -a "$ROOT/.github" "$STAGE/"; fi
 cp -a "$UPSTREAM/internal/vmdashboard/assets/vendor/novnc" "$STAGE/web/"
