@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Build-only image. The operator runs natively and retains its protected credentials.
+FROM --platform=$BUILDPLATFORM golang:1.26.12-bookworm AS build
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+WORKDIR /src
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOPRIVATE="" GONOSUMDB="" GONOPROXY="" GOINSECURE=""
+COPY go.mod *.go ./
+COPY VERSION ./
+COPY web/ ./web/
+RUN set -eu; \
+    git clone --depth 1 --branch v0.0.2 https://github.com/NVIDIA/NOCA.git /tmp/noca; \
+    test "$(git -C /tmp/noca rev-parse HEAD)" = 0807956d52a0da2664259973ceb5d1e9122dd00f; \
+    cp -a /tmp/noca/internal/vmdashboard/assets/vendor/novnc web/; \
+    cp /tmp/noca/go.sum go.sum; \
+    go mod tidy; \
+    go test -mod=readonly ./...; \
+    mkdir /out; \
+    test "$TARGETOS" = linux; \
+    case "$TARGETARCH" in amd64|arm64) ;; *) exit 1 ;; esac; \
+    GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -mod=readonly -trimpath -o "/out/sandrone-linux-$TARGETARCH" .; \
+    cp VERSION /out/; \
+    cd /out; sha256sum "sandrone-linux-$TARGETARCH" > SHA256SUMS
+
+FROM scratch AS export
+COPY --from=build /out/ /

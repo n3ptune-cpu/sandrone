@@ -1,0 +1,11 @@
+# Allow only the files needed to build, never operator state or credentials.
+**
+!go.mod
+!*.go
+!VERSION
+!web/
+!web/index.html
+!web/app.js
+!web/style.css
+!Dockerfile.build
+!.dockerignore

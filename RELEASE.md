@@ -38,3 +38,7 @@ No actual signing key, signed release or compatible generic rollback installer h
 ## Not yet implemented
 
 A full Docker deployment cannot simply mount the host Docker socket and reuse the operator's systemd credentials. The native deployment is intentionally preserved while the operator service boundary is designed. Full direct OpenWebUI approvals, arbitrary sandbox-to-operator artifact downloads, native task-store deletion and live Windows/macOS target testing remain outstanding. Sandrone is still in development, not a stable v1.0 release.
+
+## Docker-based builds (experimental)
+
+Build a Linux binary in a container without copying any operator configuration or mounting host credentials. From a clean checkout: `docker buildx build -f Dockerfile.build --platform linux/amd64 --output type=local,dest=dist .` (or `linux/arm64`). The export contains the binary, VERSION and SHA256SUMS. The image is a build/export target, not a runnable Sandrone service. Use native installation for deployment. No host Docker socket, NOCA operator home, systemd credential store or target SSH keys are passed into the resulting build environment. The build downloads the pinned upstream noVNC source and Go dependencies and runs Go tests before compiling. Review licensing and redistribution notices before publishing binary packages.
