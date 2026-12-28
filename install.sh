@@ -18,8 +18,9 @@ UPSTREAM=$(realpath -- "$UPSTREAM")
 mkdir -p "$HOME/src" "$HOME/.local/bin" "$HOME/.config/systemd/user"
 WORK=$(mktemp -d "$HOME/src/.sandrone-install.XXXXXX"); trap 'rm -rf -- "$WORK"' EXIT
 export WORK ROOT
-python3 - <<'PY'
-import ipaddress, json, os, pathlib, re, secrets, subprocess, getpass, shlex
+python3 - 3<&0 <<'PY'
+import ipaddress, json, os, pathlib, re, secrets, subprocess, getpass, shlex, sys
+sys.stdin=os.fdopen(3)
 w=pathlib.Path(os.environ['WORK']); cfg=w/'config';cfg.mkdir(mode=0o700)
 ss=json.loads(subprocess.check_output(['noca','-o','json','sandbox','list'],timeout=60))['sandboxes']
 choices=[]

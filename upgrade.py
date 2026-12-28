@@ -151,11 +151,16 @@ def check_envfile(path, values):
     return True
 
 def write_new(path, data):
-    with path.open('x') as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    path.chmod(0o600)
+    f=path.open('x')
+    try:
+        with f:
+            os.fchmod(f.fileno(),0o600)
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+    except BaseException:
+        path.unlink(missing_ok=True)
+        raise
 
 def copy_source(root, stage):
     # Fixed allowlist: no local configuration, .git, task history, or arbitrary web assets.
@@ -187,7 +192,7 @@ def build(root, old, stage, output, env):
         shutil.copy2(regular(old/name),stage/name)
     if not (old/'web/novnc/core/rfb.js').is_file():
         raise ValueError('Existing noVNC bundle missing')
-    if any(p.is_symlink() for p in (old/'web/novnc').rglob('*')):
+    if (old/'web/novnc').is_symlink() or any(p.is_symlink() for p in (old/'web/novnc').rglob('*')):
         raise ValueError('Unexpected symlink in existing noVNC bundle')
     shutil.copytree(old/'web/novnc',stage/'web/novnc')
     run(['go','mod','edit','-module','github.com/n3ptune-cpu/sandrone'],cwd=stage,env=env)
@@ -273,7 +278,7 @@ def main():
             print('Cancelled; nothing changed.'); return
         if source_version(dest)!=old or deployment_from(dest,process_env(binary)[1])!=values:
             raise ValueError('Running deployment changed during review')
-        if check_envfile(envfile,values)!=exists_env or (drop.exists() or drop.is_symlink())!=exists_drop:
+        if check_envfile(envfile,values)!=exists_env or (drop.exists() or drop.is_symlink())!=exists_drop or (exists_drop and regular(drop).read_text()!=DROPIN):
             raise ValueError('Deployment configuration changed during review')
         check_idle(values);check_schedules(cfg)
         backup=pathlib.Path(tempfile.mkdtemp(prefix='.sandrone-rollback-',dir=dest.parent))

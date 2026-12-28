@@ -1,7 +1,7 @@
 """
 title: Sandrone
 description: Submit NOCA tasks, retrieve results, and optionally review exact ordinary approvals.
-version: 0.9.0-dev.1
+version: 0.9.0-dev.2
 """
 import asyncio
 import json

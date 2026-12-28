@@ -14,6 +14,15 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      - name: Package unsigned migration installer
+        run: |
+          python3 build_release.py --output-dir release-candidate
+          bash -n release-candidate/*-upgrade.sh
+          bash release-candidate/*-upgrade.sh --help
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sandrone-unsigned-upgrade
+          path: release-candidate/
       - name: Acquire pinned upstream source for embedded noVNC
         shell: bash
         run: |
@@ -35,15 +44,6 @@ jobs:
           python3 -m py_compile *.py
           python3 -m unittest -v test_release_update test_upgrade
           bash -n install.sh
-      - name: Package unsigned migration installer
-        run: |
-          python3 build_release.py --output-dir release-candidate
-          bash -n release-candidate/*-upgrade.sh
-          bash release-candidate/*-upgrade.sh --help
-      - uses: actions/upload-artifact@v4
-        with:
-          name: sandrone-unsigned-upgrade
-          path: release-candidate/
       - name: Linux builds
         run: |
           mkdir -p dist
