@@ -25,6 +25,16 @@ gh repo create Sandrone --private --source=. --remote=origin --push
 
 If a repository already exists, use its confirmed URL and check its history before pushing. Avoid force-pushing. No repository was created by this release package.
 
+## Signed release tooling (v0.9 development)
+
+The public repository is now at https://github.com/n3ptune-cpu/sandrone. CI has passed the v0.8 source baseline. New development happens on the develop branch.
+
+The updater only runs as the non-root operator. It checks a locally pinned Ed25519 public key, signed metadata, exact current version, release channel, and installer digest and size before asking for the exact release version as confirmation. It does not execute downloaded checksums, unsigned scripts or arbitrary URLs. The GitHub download mode uses public HTTPS endpoints without gh authentication; local release folders are also supported.
+
+Generate a maintainer key offline, outside the repository, using OpenSSL genpkey -algorithm ED25519. Protect the private key with restrictive permissions and never place it on the operator or in source control. Export its public half with openssl pkey -pubout, verify the key fingerprint over a trusted channel, and install only that public key as ~/.config/nsx-agent-console/release-signing.pub. The sign_release.py tool accepts --from-version, --version, --key, and --installer and emits manifest.json plus manifest.sig. Release assets must include the exact installer, manifest and signature. For GitHub use python3 release_update.py check --repo n3ptune-cpu/sandrone, and then apply --repo n3ptune-cpu/sandrone --tag <verified-tag>. Use --channel development only to opt into development versions.
+
+No actual signing key, signed release or compatible generic rollback installer has been published yet. Do not use the updater on an older deployment without an installed VERSION marker. Installer rollback/idle safeguards remain the installer author's responsibility; the updater is not an unattended service or a browser-controlled remote code execution endpoint.
+
 ## Not yet implemented
 
-A full Docker deployment cannot simply mount the host Docker socket and reuse the operator's systemd credentials. The current native deployment is intentionally preserved. A future container architecture needs a defined operator service boundary and separate credential handling. The package does not install a self-updater that downloads and runs arbitrary releases; release authenticity and rollback design are required first. Native Windows/Linux/macOS target testing is separate from application CI. Full multi-user task execution with per-user approvals, remote arbitrary binary artifact transfer, image attachments, continuous target readiness monitoring, native task-store deletion and direct in-chat OpenWebUI approvals remain outstanding. Sandrone v0.8.0 is a development milestone, not a stable v1.0 release.
+A full Docker deployment cannot simply mount the host Docker socket and reuse the operator's systemd credentials. The native deployment is intentionally preserved while the operator service boundary is designed. Full direct OpenWebUI approvals, arbitrary sandbox-to-operator artifact downloads, native task-store deletion and live Windows/macOS target testing remain outstanding. Sandrone is still in development, not a stable v1.0 release.

@@ -33,6 +33,7 @@ jobs:
           go test -mod=readonly ./...
           node --check web/app.js
           python3 -m py_compile *.py
+          python3 -m unittest -v test_release_update
           bash -n install.sh
       - name: Linux builds
         run: |
