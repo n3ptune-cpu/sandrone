@@ -151,6 +151,16 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch r.URL.Path {
+	case "/api/input-upload":
+		if r.Method == "POST" {
+			uploadInput(w, r)
+			return
+		}
+	case "/api/transfers":
+		if r.Method == "GET" {
+			transferHistory(w, r)
+			return
+		}
 	case "/api/access":
 		if r.Method == "GET" || r.Method == "POST" {
 			accessHandler(w, r)
