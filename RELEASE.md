@@ -4,26 +4,13 @@ The repository is intended to contain source only, not operator secrets, NOCA ru
 
 ## Build and installation
 
-Use the pinned NOCA v0.0.2 source checkout and the compatible Go toolchain; the fresh installation wizard (`install.sh`) copies the upstream noVNC bundle and checksum material, resolves Go dependencies with the public checksum database, runs tests and builds. Existing NSX deployments use the version-specific upgrade installer. The upgrade refuses unexpected source modifications and active tasks, retains the existing noVNC directory and dependency lock, runs tests before replacement, and preserves the previous source and binary for rollback. Stop Sandrone before manual configuration maintenance. Review the current installation paths in the README.
+Use the pinned NOCA v0.0.2 source checkout and the compatible Go toolchain; the fresh installation wizard (`install.sh`) copies the upstream noVNC bundle and checksum material, resolves Go dependencies with the public checksum database, runs tests and builds. Existing NSX deployments use the version-specific upgrade installer. The v0.9 migration verifies the installed source version, deployment settings, dependency lock, idle task lists and disabled schedules, retains the existing noVNC directory, runs tests before replacement, and preserves the previous source and binary for rollback. Stop Sandrone before manual configuration maintenance. Review the current installation paths in the README.
 
 ## GitHub
 
-The included `.github/workflows/ci.yml` defines Linux amd64/arm64 builds, tests using actual Go dependencies, and downloadable binary artifacts with checksums. The workflow has not yet been executed on GitHub. It does not publish releases or modify remote hosts automatically.
+The repository is public at https://github.com/n3ptune-cpu/sandrone. Keep `main` on the v0.8.0 baseline and use `develop` for the v0.9 development checkpoint. GitHub Actions has passed Linux amd64/arm64 builds, tests using actual Go dependencies, migration packaging and the Docker build/export job. See the [README status](README.md#current-project-status) for the exact tested commit and remaining deployment checks.
 
-Create a repository named `Sandrone` under the desired GitHub owner. Start private while reviewing the source, particularly historical README examples and infrastructure defaults. Use a fresh clone/extracted source archive for the first commit; do not add `~/.config/nsx-agent-console`, `~/.noca`, home-directory backups, SSH keys, model secrets or task histories. The extracted archive does not contain those files. Review any copied upstream noVNC licensing notices before redistributing. Publish only after reviewing license and dependency obligations and passing CI/live tests.
-
-Example from a machine that has authenticated GitHub CLI access:
-
-```bash
-cd Sandrone
-git init -b main
-git add .
-git diff --cached --stat
-git commit -m 'Initial Sandrone source import (v0.8.0)'
-gh repo create Sandrone --private --source=. --remote=origin --push
-```
-
-If a repository already exists, use its confirmed URL and check its history before pushing. Avoid force-pushing. No repository was created by this release package.
+Do not commit operator configuration, credentials, NOCA runtime data, task histories, backups or SSH keys. Review upstream noVNC licensing and dependency redistribution obligations before publishing binary packages. CI produces downloadable artifacts but does not publish releases or modify remote hosts automatically.
 
 ## Signed release tooling (v0.9 development)
 
@@ -33,11 +20,11 @@ The updater only runs as the non-root operator. It checks a locally pinned Ed255
 
 Generate a maintainer key offline, outside the repository, using OpenSSL genpkey -algorithm ED25519. Protect the private key with restrictive permissions and never place it on the operator or in source control. Export its public half with openssl pkey -pubout, verify the key fingerprint over a trusted channel, and install only that public key as ~/.config/nsx-agent-console/release-signing.pub. The sign_release.py tool accepts --from-version, --version, --key, and --installer and emits manifest.json plus manifest.sig. Release assets must include the exact installer, manifest and signature. For GitHub use python3 release_update.py check --repo n3ptune-cpu/sandrone, and then apply --repo n3ptune-cpu/sandrone --tag <verified-tag>. Use --channel development only to opt into development versions.
 
-No actual signing key, signed release or compatible generic rollback installer has been published yet. Do not use the updater on an older deployment without an installed VERSION marker. Installer rollback/idle safeguards remain the installer author's responsibility; the updater is not an unattended service or a browser-controlled remote code execution endpoint.
+No maintainer signing key or signed GitHub release has been published yet. The commit-pinned migration installer is available and has been exercised on an existing Linux deployment. Do not use the updater on an older deployment without an installed VERSION marker. Installer rollback/idle safeguards remain the installer author's responsibility; the updater is not an unattended service or a browser-controlled remote code execution endpoint.
 
 ## Not yet implemented
 
-A full Docker deployment cannot simply mount the host Docker socket and reuse the operator's systemd credentials. The native deployment is intentionally preserved while the operator service boundary is designed. Full direct OpenWebUI approvals, arbitrary sandbox-to-operator artifact downloads, native task-store deletion and live Windows/macOS target testing remain outstanding. Sandrone is still in development, not a stable v1.0 release.
+A full Docker deployment cannot simply mount the host Docker socket and reuse the operator's systemd credentials. The native deployment is intentionally preserved while the operator service boundary is designed. The optional OpenWebUI confirmation integration is implemented and CI-tested but awaits live verification. Arbitrary sandbox-to-operator artifact downloads, native task-store deletion, browser-based update management and live Windows/macOS target testing remain outstanding. Sandrone is still in development, not a stable v1.0 release.
 
 ## Docker-based builds (experimental)
 
@@ -52,3 +39,16 @@ CI produces a self-contained **unsigned** migration installer artifact, using th
 ### Proxy-only listener verification
 
 The migration verifies the exact listening address and port belong to the systemd service's main PID using `ss -H -ltnp`, before building and after restarting. It does not attempt a local TCP connection to an HTTP listener that may be restricted to a remote reverse proxy by firewall policy. No firewall rules are changed. This check is not an end-to-end HTTP readiness probe: after migration, verify the existing public HTTPS endpoint from an authorized client. A missing or incorrect service-owned listener still fails the upgrade and triggers rollback.
+
+## Maintenance checkpoint
+
+**v0.9.0-dev.2** is the current development checkpoint; the v0.8.0 baseline remains on `main`.
+
+- Tested application commit: [3845002](https://github.com/n3ptune-cpu/sandrone/commit/3845002273a0f29668ae8c1eedd52702a4ce8ea3).
+- [GitHub CI](https://github.com/n3ptune-cpu/sandrone/actions/runs/52387557851) passed, including Go tests, Python tests, syntax checks, Linux amd64/arm64 builds, the Docker build/export job and migration packaging.
+- The migration was exercised on an existing Linux installation. Preflight, build and upstream VNC authentication succeeded. The first attempted upgrade rolled back after a direct TCP readiness probe timed out behind a proxy-only firewall. The corrected upgrade verified the service-owned listener and reported successful installation.
+- Post-upgrade HTTPS login, interactive desktop/agent operation, binary uploads, live transfers, and OpenWebUI confirmations were not independently verified. These optional integration checks are deferred, not passed.
+- No signed release or v1.0 stable release is published. Windows and macOS targets remain experimental. Docker packaging is build-only, not a complete containerized runtime. The updater is CLI-based and requires separately provisioned signing trust.
+
+No further migration is needed for an installation already reporting v0.9.0-dev.2. Retain the private rollback directory. Do not copy deployment configuration or credentials into the repository.
+
