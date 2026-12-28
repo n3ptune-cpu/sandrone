@@ -104,6 +104,10 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid host", 403)
 		return
 	}
+	if r.URL.Path == "/integration/v1/review" {
+		reviewHandler(w, r)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/integration/") {
 		integrationHandler(w, r)
 		return

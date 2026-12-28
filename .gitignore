@@ -26,3 +26,6 @@ __pycache__/
 /*.key
 /release-signing.*
 /dist/
+
+/review.json
+/.review-*
