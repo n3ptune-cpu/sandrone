@@ -7,8 +7,6 @@ A management UI for the actual NOCA installation, not a second agent runtime. Bu
 
 ## Current project status
 
-See [ROADMAP.md](ROADMAP.md) for the consolidated reliability, vision, Windows-over-Tailscale and release-readiness work plan.
-
 **v0.9.0-dev.2** is the current development checkpoint; the v0.8.0 baseline remains on `main`.
 
 - Tested application commit: [3845002](https://github.com/n3ptune-cpu/sandrone/commit/3845002273a0f29668ae8c1eedd52702a4ce8ea3).

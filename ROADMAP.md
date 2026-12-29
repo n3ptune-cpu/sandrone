@@ -122,6 +122,14 @@ Acceptance:
 - CI passes and deployment checks are recorded accurately.
 - v0.9 remains a development candidate until all required live checks pass.
 
+## Source-review findings (not yet live-verified)
+
+- The composer uploads non-text files to the sandbox and receives a path/size/SHA-256 receipt. It then places that metadata in the task query as opaque untrusted data; the uploaded bytes are not part of the task's initial multimodal model message.
+- NOCA's `transfer_artifact` is a sandbox↔linked-target file transfer, not an image-to-model interface. Moving an image to a target does not itself make the model see it.
+- Sandrone already has a direct, bounded model-router request pattern in `models.go` for model tests: `http://127.0.0.1:8090/v1/chat/completions`. Investigate a dedicated image-analysis request using the existing `noca/general` alias and OpenAI-compatible mixed text/image content. This must be tested against the actual configured route; do not assume the provider accepts images or introduce a second hard-coded model/provider.
+- The current frontend calls `refresh()` every 1.5 seconds. While a task is active it refreshes the full task result; each protected CLI read validates the sandbox/target binding first, and these operations share a global execution gate with task actions. The task inventory is refreshed every 10 seconds and activity every 6 seconds. This is a concrete contention candidate, not yet a measured latency diagnosis.
+- NOCA v0.0.2 has separate model-compatibility repair and task-recovery paths. Task recovery is used for interrupted or uncertain actions and lost browser sessions; unattended recovery can replan after checking target state. Do not disable it globally. Inspect the task event sequence to determine which path occurred before changing recovery behaviour.
+
 ## Current known gaps
 
 - The v0.9 upload path stores non-text files in the sandbox and records a path/receipt. That alone does not deliver image pixels to the model's vision input.
