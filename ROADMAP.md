@@ -1,0 +1,141 @@
+# Sandrone remediation and expansion roadmap
+
+Status: planning and investigation
+Working branch: `work/reliability-vision-windows`
+Baseline: v0.9.0-dev.2 (development checkpoint; not a stable release)
+
+This roadmap consolidates the reliability, input, performance, Windows-target and UI work identified during live use. Items remain open until the relevant implementation and acceptance checks have been completed. A successful build or unit test is not evidence of live integration.
+
+## Guardrails
+
+- Preserve the existing Linux operator, primary sandbox/target binding, model routes, history, authentication, VNC configuration and rollback path.
+- Keep the existing Qwen4 inference service on the friend's RTX 5060 Ti host. Do not replace the model or move inference as part of this work.
+- Keep the Windows VM as a separate NOCA target and sandbox. Do not repurpose the existing Linux target.
+- Reach the Windows VM and its controllers over Tailscale only. Do not expose SSH or controller ports to the public internet.
+- Keep TLS/controller CA validation, bearer-token authentication, signed controller images/releases and manual approvals enabled.
+- Never retry an action with an uncertain outcome until its state has been inspected.
+- Do not copy deployment secrets, tokens, private keys, task history or VM data into Git.
+
+## Phase 1 — Reliability and observability
+
+### 1.1 Task lifecycle and recovery
+- [ ] Trace how NOCA task states and pending requests are surfaced by Sandrone.
+- [ ] Distinguish ordinary browser navigation failures, HTTP errors, controller failures, interrupted calls, clarification requests and genuinely unresolved state-changing actions.
+- [ ] Preserve fail-closed behaviour for unknown or state-changing outcomes; do not blanket-disable recovery or approvals.
+- [ ] Reconcile task state after an interruption before offering resume/retry.
+- [ ] Prevent unnecessary continuation after a verified successful result.
+- [ ] Make recovery messages actionable and show what is known, unknown and safe to do next.
+
+Acceptance:
+- A read-only browser 404 is reported as a navigation failure, not an ambiguous state-changing action.
+- A disconnected browser/controller is distinguishable from a website error.
+- An interrupted state-changing action is inspected before any retry.
+- A completed task is presented as completed and does not continue making unnecessary tool calls.
+
+### 1.2 Performance diagnostics
+- [ ] Record elapsed time for model requests, individual tool calls, browser navigation/observation, recovery, resume and total task execution.
+- [ ] Attribute delays to the actual component rather than assuming UI polling is the bottleneck.
+- [ ] Review frontend polling and duplicate requests after backend timings are available.
+- [ ] Reduce redundant browser navigation, repeated observations and unnecessary model round trips without reducing verification quality.
+
+Acceptance:
+- A task report exposes enough timing data to identify its dominant latency source.
+- A repeatable browser benchmark can be compared before and after changes.
+- Polling remains responsive without overlapping or queuing redundant CLI reads.
+
+## Phase 2 — Real image and file understanding
+
+### 2.1 Multimodal image input
+- [ ] Trace the complete path from browser upload through Sandrone, NOCA task input, model adapter and Qwen4 vision endpoint.
+- [ ] Confirm the exact supported multimodal request format and whether NOCA v0.0.2 can pass image content or needs a dedicated vision bridge/tool.
+- [ ] Deliver image bytes or a supported image reference to the vision-capable Qwen4 endpoint; a filename/path/receipt alone is not image understanding.
+- [ ] Preserve the existing text-file attachment workflow.
+- [ ] Validate file type, actual content, image dimensions, byte limits and decoding failures.
+- [ ] Support multiple images if the runtime interface allows it safely.
+- [ ] Return a clear error when an uploaded file is stored but cannot be supplied to vision.
+
+Acceptance:
+- A known test image is actually inspected by the model.
+- The model can describe visible objects and read legible text.
+- A landmark/photo investigation can use image observations as evidence before browser research.
+- Unsupported or malformed files fail clearly rather than being silently treated as understood.
+
+### 2.2 Upload and transfer reliability
+- [ ] Verify the live reverse-proxy body limit against Sandrone's 8 MiB application limit.
+- [ ] Test upload boundaries, empty files, oversized files, interrupted uploads and unsupported media.
+- [ ] Verify sandbox upload receipts and task association.
+- [ ] Clarify cleanup/retention behaviour for uploaded sandbox inputs.
+- [ ] Keep artifact transfer distinct from model vision input and from arbitrary remote filesystem access.
+
+Acceptance:
+- Valid files upload reliably up to the documented limit.
+- Oversized files receive a clear, consistent rejection at both proxy and application layers.
+- A successful upload is not reported as successful vision processing unless the model actually received the image.
+
+## Phase 3 — Windows target over Tailscale
+
+The target is a dedicated Windows VM on the friend's server, separate from the existing Qwen4 inference service and Linux target.
+
+### 3.1 Network and security
+- [ ] Install/join Tailscale inside the Windows VM and verify its stable tailnet identity.
+- [ ] Verify that the Sandrone/NOCA operator can reach the VM over the tailnet.
+- [ ] Verify the actual network path used by the sandbox/controller; do not assume traffic originates from the operator host.
+- [ ] Restrict Windows Firewall SSH and controller ports to the required Tailscale/operator/sandbox source addresses.
+- [ ] Keep SSH and controller ports off public interfaces.
+- [ ] Pin and independently verify the Windows SSH host key.
+- [ ] Retain controller HTTPS, registered CA validation and bearer-token authentication.
+
+### 3.2 NOCA registration and workspace
+- [ ] Review the existing `register-target.py` flow against the exact Windows VM and current NOCA release.
+- [ ] Register the Windows VM as a separate target using the supported signed controller release.
+- [ ] Create a separate signed native regular sandbox and link it to the Windows target.
+- [ ] Verify the target identity and binding before task execution.
+- [ ] Preserve the existing Linux target and its workspace unchanged.
+
+### 3.3 Functional qualification
+- [ ] Test terminal commands, PowerShell and filesystem access.
+- [ ] Test browser navigation and observations.
+- [ ] Test computer/screenshot actions in the intended interactive Windows session.
+- [ ] Verify behaviour when the desktop is locked, disconnected or logged out.
+- [ ] Test approvals, interrupted tasks, recovery and task completion.
+- [ ] Treat the optional live VNC viewer as separate from NOCA computer control; do not weaken a secure VNC configuration just to make the viewer compatible.
+
+Acceptance:
+- Windows target health is verified through the actual tailnet path.
+- A small terminal task, browser task and harmless GUI task each complete successfully.
+- Controller authentication is verified, not inferred from an open TCP port.
+- The Windows target remains isolated from public inbound access.
+
+## Phase 4 — UI, diagnostics and release readiness
+
+- [ ] Continue the Fairy-style visual redesign while preserving clear task and approval states.
+- [ ] Verify customizable login wallpaper, logo and favicon uploads end to end.
+- [ ] Correct version reporting across the UI, API and build metadata.
+- [ ] Improve task progress, error details and per-component timing visibility.
+- [ ] Verify the UI at desktop and mobile breakpoints.
+- [ ] Update README, target onboarding, release notes and CI tests.
+- [ ] Run regression tests for the original Linux workspace and the new Windows workspace.
+
+Acceptance:
+- No regression to the existing Linux deployment.
+- Branding uploads and task-input uploads are independently verified.
+- CI passes and deployment checks are recorded accurately.
+- v0.9 remains a development candidate until all required live checks pass.
+
+## Current known gaps
+
+- The v0.9 upload path stores non-text files in the sandbox and records a path/receipt. That alone does not deliver image pixels to the model's vision input.
+- The example NGINX configuration documents an 8 MiB request limit; the live reverse-proxy configuration still needs verification.
+- Windows onboarding and registration tooling exist, but the target has not yet been live-qualified.
+- Tailscale-only Windows reachability and the real controller/sandbox source path still need to be verified.
+- Browser recovery and observed task latency require runtime evidence before selecting code-level changes.
+
+## Execution order
+
+1. Establish a reproducible baseline and inspect current runtime/NOCA capabilities.
+2. Fix task lifecycle and add timing diagnostics.
+3. Implement and verify the image-to-vision path and upload handling.
+4. Qualify the Windows target over Tailscale.
+5. Finish UI polish, documentation and regression/release checks.
+
+Do not mark an item complete based solely on a source-code change, a successful compilation or a TCP health check.
