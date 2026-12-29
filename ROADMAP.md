@@ -161,6 +161,14 @@ A raw task-state export for task `console-1798544472656-i8umqr` confirms the fol
 - Session cleanup also succeeded; Linux shared-CDP mode deliberately kept the persistent Chromium process running. The empty `noca-chromium.service` journal therefore does not indicate a Chromium crash.
 - The sandbox clock was synchronized and set to UTC, matching the journal's `+00:00` timestamps.
 
+### Operator-side log investigation (29 December 2026)
+
+- The actual Sandrone backend is the systemd user unit `nsx-agent-console.service` under `noca-operator`, not a PM2 process or system-wide service.
+- Its stdout/stderr are attached to a journald stream socket. The only retained entry found for PID 1129431 is the startup line ("Sandrone listening on 172.16.0.4:17890"); no task-time request or planner exception entries were present in the queried window.
+- The NOCA router process (PID 18362) writes stdout/stderr to `~/.noca/router.log`; that file was only 70 bytes and last modified on 28 December 2026 at 16:37 UTC, so it contains no useful evidence for the 29 December task.
+- This is an observability gap, not evidence that the router or console failed. Do not attribute the `planning_error` to the model endpoint without further evidence.
+- In NOCA v0.0.2, `planner.py` catches otherwise-unclassified exceptions and returns the generic `planning_error`. `audit.py` can emit a model error class for provider-request failures, but the planner's final catch-all does not preserve the unexpected exception class or failing stage. Add safe diagnostic metadata (exception class, stage, request/correlation ID, and provider status category) while redacting raw prompts, credentials, headers and provider response bodies.
+
 ### Updated remediation items
 
 - [ ] Convert expected browser-use errors such as "text not found", stale element and unsupported action into structured, non-500 tool failures with clear retry guidance.
