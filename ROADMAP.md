@@ -137,8 +137,10 @@ A raw task-state export for task `console-1798544472656-i8umqr` confirms the fol
 - The browser successfully navigated to Google Maps search for Microsoft Headquarters at One Microsoft Way, Redmond, WA. The subsequent page-content observation contained the Microsoft Headquarters listing and the address `One Microsoft Way, Redmond, WA 98052, United States`.
 - After obtaining that result, the agent continued browsing: it returned to Bing and navigated to further Microsoft pages, with the last recorded successful navigation being Microsoft's sales-terms page. The task therefore failed to respect the practical stop condition "open it on Google Maps and leave it there".
 - The step contains 29 successful browser observations, 29 tool calls, 30 model requests in usage accounting, 367,307 cumulative input tokens and 2,986 output tokens. This is a substantial cost for a simple lookup and supports adding bounded browsing/search budgets and explicit early-stop conditions after verified success.
-- The step ended `interrupted` with `service_http_500` and an `uncertain_call_id` that has no matching successful observation in the export. The precise failing endpoint/call and its side effect cannot be identified from this export. The last observed successful navigation is not proof of the final live browser state.
-- The Activity export timestamps show the step failing shortly after browser execution started, which conflicts with the raw state containing 29 browser observations. Treat elapsed-time reporting as unverified until activity events and tool observations share a reliable correlation/timeline.
+- The browser-controller journal identifies the exact failure: `POST /navigation/scroll_to_text` returned HTTP 500 because browser_use raised `BrowserError: Text not found: "98052"`. At that moment the current page was Microsoft's sales-terms URL, whose page content was a 404 page. This is a deterministic failed read-only scroll operation, not evidence that the browser service or Chromium crashed.
+- The session was created successfully at 11:41:47 UTC; the browser connected to local CDP and all preceding navigation/content requests shown in the journal returned HTTP 200. After the failed scroll, `/state/get_current_state` returned HTTP 200. Session cleanup succeeded at 11:48:02 UTC and the persistent Chromium process was intentionally left running.
+- The journal confirms the exact failed endpoint and error, but does not explain why the planner attempted to find the ZIP code on the sales-terms page. The controller's conversion of an expected `BrowserError` into HTTP 500 caused NOCA to record the generic `service_http_500`/uncertain-call state. Since `scroll_to_text` is read-only and the controller returned a concrete error, this call should be represented as a known failed operation, not an unknown side effect.
+- The earlier interpretation that the browser failed approximately 196 ms after execution began was incorrect. The journal shows roughly 2 minutes 27 seconds between session creation and the failing request. Use the journal's UTC timestamps as the authoritative controller timeline for this run.
 - The recovery response ("just open it on google maps and leave it there") was consumed and added to requirements, but the subsequent replan ended in `planning_error`. NOCA v0.0.2 deliberately maps unexpected planner exceptions to the generic `planning_error` code; improve safe diagnostics to record exception class, stage, provider/status category and correlation ID without exposing secrets or raw provider payloads.
 
 ### Additional remediation items
@@ -150,6 +152,23 @@ A raw task-state export for task `console-1798544472656-i8umqr` confirms the fol
 - [ ] Make Activity event timestamps and raw observation sequence consistent; expose per-call timing and correlation IDs.
 - [ ] Improve planner failure diagnostics while retaining secret/provider-message redaction.
 - [ ] Add regression tests for early stopping after a verified result, browser HTTP 500 during a potentially mutating call, and recovery instructions that request no further research.
+
+### Controller-log findings (29 December 2026, UTC)
+
+- `noca-browser.service` was active and listening on port 8001. The session initialized successfully, connected to the local Chromium CDP endpoint, and reported "Browser session started successfully".
+- The failing request was `POST /navigation/scroll_to_text` with text `98052`; browser_use raised `BrowserError: Text not found: "98052"`, which the controller returned as HTTP 500.
+- The error occurred while the current page was Microsoft's sales-terms URL and its extracted page content said the requested page could not be found. A subsequent current-state request succeeded.
+- Session cleanup also succeeded; Linux shared-CDP mode deliberately kept the persistent Chromium process running. The empty `noca-chromium.service` journal therefore does not indicate a Chromium crash.
+- The sandbox clock was synchronized and set to UTC, matching the journal's `+00:00` timestamps.
+
+### Updated remediation items
+
+- [ ] Convert expected browser-use errors such as "text not found", stale element and unsupported action into structured, non-500 tool failures with clear retry guidance.
+- [ ] Ensure NOCA distinguishes a deterministic failed read-only call from a genuinely uncertain state-changing call; do not request recovery approval for a known failed scroll.
+- [ ] Preserve the current browser state and successful observations after a failed read-only action, so the agent can return to the last verified result without restarting research.
+- [ ] Add regression coverage for `scroll_to_text` on a page that does not contain the requested text, including a 404 page.
+- [ ] Investigate why the planner continued from the verified Google Maps result to Bing and then the Microsoft sales-terms page, and why it searched for `98052` there.
+- [ ] Retrieve Sandrone/NOCA operator logs from NSX-NICOLE for the subsequent `planning_error`; browser-controller logs alone do not expose the planner exception.
 
 ## Current known gaps
 
