@@ -130,6 +130,27 @@ Acceptance:
 - The current frontend calls `refresh()` every 1.5 seconds. While a task is active it refreshes the full task result; each protected CLI read validates the sandbox/target binding first, and these operations share a global execution gate with task actions. The task inventory is refreshed every 10 seconds and activity every 6 seconds. This is a concrete contention candidate, not yet a measured latency diagnosis.
 - NOCA v0.0.2 has separate model-compatibility repair and task-recovery paths. Task recovery is used for interrupted or uncertain actions and lost browser sessions; unattended recovery can replan after checking target state. Do not disable it globally. Inspect the task event sequence to determine which path occurred before changing recovery behaviour.
 
+## Findings from the Microsoft headquarters browser task (29 December 2026)
+
+A raw task-state export for task `console-1798544472656-i8umqr` confirms the following. These are observations from one run, not proof of a universal failure mode.
+
+- The browser successfully navigated to Google Maps search for Microsoft Headquarters at One Microsoft Way, Redmond, WA. The subsequent page-content observation contained the Microsoft Headquarters listing and the address `One Microsoft Way, Redmond, WA 98052, United States`.
+- After obtaining that result, the agent continued browsing: it returned to Bing and navigated to further Microsoft pages, with the last recorded successful navigation being Microsoft's sales-terms page. The task therefore failed to respect the practical stop condition "open it on Google Maps and leave it there".
+- The step contains 29 successful browser observations, 29 tool calls, 30 model requests in usage accounting, 367,307 cumulative input tokens and 2,986 output tokens. This is a substantial cost for a simple lookup and supports adding bounded browsing/search budgets and explicit early-stop conditions after verified success.
+- The step ended `interrupted` with `service_http_500` and an `uncertain_call_id` that has no matching successful observation in the export. The precise failing endpoint/call and its side effect cannot be identified from this export. The last observed successful navigation is not proof of the final live browser state.
+- The Activity export timestamps show the step failing shortly after browser execution started, which conflicts with the raw state containing 29 browser observations. Treat elapsed-time reporting as unverified until activity events and tool observations share a reliable correlation/timeline.
+- The recovery response ("just open it on google maps and leave it there") was consumed and added to requirements, but the subsequent replan ended in `planning_error`. NOCA v0.0.2 deliberately maps unexpected planner exceptions to the generic `planning_error` code; improve safe diagnostics to record exception class, stage, provider/status category and correlation ID without exposing secrets or raw provider payloads.
+
+### Additional remediation items
+
+- [ ] Define explicit task stop conditions: once the requested destination is verified and the user asks to leave it open, stop browsing and preserve that browser session.
+- [ ] Add a bounded tool-call/model-request/search budget with clear progress and stop/ask behaviour before unbounded exploration.
+- [ ] Preserve successful observations and allow a safe "finish here / leave current page open" recovery path that does not launch a new research plan.
+- [ ] Add a browser-service HTTP 500 diagnostic trail with endpoint class, request correlation ID, mutating/read-only classification and safe side-effect reconciliation. Do not retry uncertain actions blindly.
+- [ ] Make Activity event timestamps and raw observation sequence consistent; expose per-call timing and correlation IDs.
+- [ ] Improve planner failure diagnostics while retaining secret/provider-message redaction.
+- [ ] Add regression tests for early stopping after a verified result, browser HTTP 500 during a potentially mutating call, and recovery instructions that request no further research.
+
 ## Current known gaps
 
 - The v0.9 upload path stores non-text files in the sandbox and records a path/receipt. That alone does not deliver image pixels to the model's vision input.
