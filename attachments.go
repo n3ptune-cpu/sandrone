@@ -89,13 +89,36 @@ func uploadInput(w http.ResponseWriter, r *http.Request) {
 		fail(w, 409, "Workspace changed during upload")
 		return
 	}
+
+	// Validate image headers locally. NOCA handles the original file.
+	data, e := os.ReadFile(p)
+	if e != nil {
+		fail(w, 500, "Cannot inspect staged input")
+		return
+	}
+	imageInfo, isImage, imageErr := inspectImage(data)
+	if imageErr != nil {
+		fail(w, 415, imageErr.Error())
+		return
+	}
+	if isImage {
+		name = strings.TrimSuffix(name, filepath.Ext(name)) + imageInfo.Extension
+	}
 	dest := "/app/workspace/" + name
 	_, e = runArgsTimeout(ctx, 120*time.Second, "-o", "json", "sandbox", "upload", pair.Sandbox, p, dest)
 	if e != nil {
 		fail(w, 502, "NOCA upload not confirmed. Inspect this path before retrying: "+dest)
 		return
 	}
-	writeJSON(w, 200, map[string]any{"path": dest, "bytes": n, "sha256": hex.EncodeToString(h.Sum(nil)), "sandbox": pair.Sandbox})
+	receipt := map[string]any{
+		"path": dest, "bytes": n, "sha256": hex.EncodeToString(h.Sum(nil)), "sandbox": pair.Sandbox,
+		"is_image": isImage,
+	}
+	if isImage {
+		receipt["media_type"] = imageInfo.MediaType
+		receipt["width"], receipt["height"] = imageInfo.Width, imageInfo.Height
+	}
+	writeJSON(w, 200, receipt)
 }
 func transferHistory(w http.ResponseWriter, r *http.Request) {
 	pair, e := requestedPair(r)

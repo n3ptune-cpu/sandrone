@@ -67,5 +67,6 @@ class UpgradeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             check_schedules(self.root)
 
+
 if __name__=='__main__':
     unittest.main()

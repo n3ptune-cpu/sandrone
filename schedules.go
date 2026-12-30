@@ -139,8 +139,13 @@ func scheduleHandler(w http.ResponseWriter, r *http.Request) {
 		switch a.Action {
 		case "create":
 			id, err := randomToken()
-			s := schedule{ID: id, Pair: pair, Name: a.Name, Query: a.Query, Repeat: a.Repeat, Next: a.Next.UTC(), Enabled: true}
-			if err != nil || !validSchedule(s) || len(d) >= maxSchedules || s.Next.Before(now.Add(10*time.Second)) || s.Next.After(now.AddDate(1, 0, 0)) {
+			if err != nil {
+				fail(w, 500, "Cannot allocate schedule ID")
+				return
+			}
+			// A base64url token may start with '-' or '_'. IDs must start with a letter or digit.
+			s := schedule{ID: "schedule-" + id, Pair: pair, Name: a.Name, Query: a.Query, Repeat: a.Repeat, Next: a.Next.UTC(), Enabled: true}
+			if !validSchedule(s) || len(d) >= maxSchedules || s.Next.Before(now.Add(10*time.Second)) || s.Next.After(now.AddDate(1, 0, 0)) {
 				fail(w, 400, "Enter a valid future start time within one year, name, request and repeat interval")
 				return
 			}

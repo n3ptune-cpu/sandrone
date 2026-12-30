@@ -164,4 +164,8 @@ func TestScheduleSkipAndBoundary(t *testing.T) {
 	if w := maintRequest(t, "POST", "/api/schedules", string(body), true); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	d, err := loadSchedules()
+	if err != nil || len(d) == 0 || !strings.HasPrefix(d[len(d)-1].ID, "schedule-") {
+		t.Fatal("expected a prefixed schedule ID", err)
+	}
 }

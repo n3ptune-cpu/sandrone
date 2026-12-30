@@ -1,6 +1,6 @@
 # Sandrone — Agent workspace and management
 
-Current development candidate: v0.9.0-dev.2. Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
+Current development candidate: v0.9.0-dev.4 (upgrade from v0.9.0-dev.3). Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
 
 A management UI for the actual NOCA installation, not a second agent runtime. Builds on v0.5.0 (NOCA v0.0.2, native regular sandboxes). It preserves the original deployment, HTTPS authentication, model routes, VNC password, task history, and operator user service.
 
@@ -70,8 +70,22 @@ Remaining for a public stable release: native-runtime run/log deletion, binary/i
 
 ## v0.9 development: files and transfer history
 
-Administrators can upload one nonempty file up to 8 MiB into a ready, idle native sandbox. Small UTF-8 files (up to 3 KB) are still inline context; other inputs use NOCA's signed native sandbox upload interface and receive a unique path and SHA-256 receipt. Files are untrusted data, not executable instructions. Removing the composer attachment does not delete the already uploaded sandbox file. The reverse proxy needs an 8 MiB request limit. Activity → Export transfers downloads the broker's task transfer metadata, not arbitrary sandbox or target files. Native transfer still requires configured SSH/SFTP credentials and the host relay; NOCA v0.0.2 has no general sandbox download CLI. These development changes require live integration testing.
+Administrators can upload one nonempty file up to 8 MiB into a ready, idle native sandbox. Small UTF-8 files (up to 3 KB) remain inline context; other inputs use NOCA's signed native sandbox upload interface and receive a unique path and SHA-256 receipt. Sandrone checks JPEG, PNG and GIF headers and dimensions before uploading the original bytes. WebP and other image formats are not supported. Images and all other files remain untrusted data, not executable instructions. Removing the composer attachment does not delete the already uploaded sandbox file. The reverse proxy needs an 8 MiB request limit. Activity → Export transfers downloads the broker's task transfer metadata, not arbitrary sandbox or target files. Native transfer still requires configured SSH/SFTP credentials and the host relay; NOCA v0.0.2 has no general sandbox download CLI.
+
+### Native image handling
+
+This branch uses NOCA sandbox uploads only. The task receives a file reference. Uploading does not create a screenshot observation or provide image pixels to the reasoning model. NOCA handles desktop screenshots through its native tools. Test those separately using a known screen and a read-only screenshot task.
+
+Sandrone no longer sends images to a standalone model endpoint or reads SANDRONE_VISION_* settings. After verification, retire the dedicated vision drop-in and private environment file separately. The installer preserves these files for rollback. For visual questions the task asks NOCA to transfer the image to the linked desktop and inspect a viewer screenshot. This can leave a copy on the desktop and requires working SFTP, a viewer and a vision-capable route. A successful upload alone does not confirm analysis.
 
 ## Optional in-chat OpenWebUI review (experimental)
 
 Use a trusted private administrator-only OpenWebUI tool. After configuring delegation, run `python3 configure-review.py` as the operator and store its separate secret in `SANDRONE_REVIEW_TOKEN`. This is a privileged review credential, not model input. The Python tool requires an OpenWebUI admin with a live chat confirmation and will only submit a decision after an affirmative dialog result. Sandrone rechecks the exact request fingerprint (task, request ID, revision and complete approval arguments). Only one pending ordinary browser, computer or terminal approval is accepted; unknown tools, artifact transfers, recovery, clarification and multiple pending requests require Sandrone's own interface. Revocation or delegation rotation prevents new review requests. Keep the tool private and do not share the token. This implementation trusts the OpenWebUI server and review token holder; it is not proof of human consent at the API boundary. Do not review the same task simultaneously with an external CLI. Live OpenWebUI testing is still required.
+
+### Task monitoring in the workspace
+
+Open Auto-pause on a running task to enable a one-time pause in the current tab. Set zero for any unused limit. Minutes run from activation. Total requests uses the task checkpoint, including requests before activation. The failure limit counts consecutive observed errors from the same tool after activation. A completed tool breaks the streak. Matching tool names do not guarantee identical arguments or causes.
+
+Sandrone checks on successful task refreshes. Switching tasks, reloading or closing the tab ends monitoring. Background throttling, missing events and failed polls can delay or prevent a pause. This is a convenience control, not a hard inference cap. Pausing does not guarantee upstream cancellation. Check task status after a pause request.
+
+Token counts refer to the last observed model response. The timer estimates time since a timestamped model request using the server clock. Warnings use the packaged 180-second default and do not establish that the model timed out.

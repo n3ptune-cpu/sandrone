@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -99,5 +101,57 @@ func TestInputUploadBoundaries(t *testing.T) {
 	serve(w, r)
 	if w.Code != 200 || w.Header().Get("Content-Disposition") == "" {
 		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestImageUploadPreservesOriginal(t *testing.T) {
+	mockTargets(t)
+	dir := os.Getenv("TARGET_MOCK_DIR")
+	script, err := os.ReadFile(cliPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replacement := []byte(" '-o json sandbox upload desktop '* ) [ \"$#\" = 7 ]; cp -- \"$6\" \"$TARGET_MOCK_DIR/uploaded\"; printf '%s' \"$7\" > \"$TARGET_MOCK_DIR/dest\"; printf '{}' ;;\n *) exit 2 ;;")
+	script = bytes.Replace(script, []byte(" *) exit 2 ;;"), replacement, 1)
+	if err := os.WriteFile(cliPath, script, 0700); err != nil {
+		t.Fatal(err)
+	}
+
+	data := testPNG(t, 12, 8)
+	r := trustedRequest("POST", "/api/input-upload?name=diagram.png", bytes.NewReader(data))
+	r.Header.Set("Origin", "https://"+publicHost)
+	addTestSession(t, r)
+	w := httptest.NewRecorder()
+	serve(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("image upload failed: status=%d body=%s", w.Code, w.Body.String())
+	}
+	if strings.Contains(w.Body.String(), "vision") {
+		t.Fatal("file receipt must not claim model inspection")
+	}
+	var result struct {
+		Path           string `json:"path"`
+		Bytes          int    `json:"bytes"`
+		Sandbox        string `json:"sandbox"`
+		IsImage        bool   `json:"is_image"`
+		MediaType      string `json:"media_type"`
+		Width          int    `json:"width"`
+		Height         int    `json:"height"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if !result.IsImage ||
+		result.MediaType != "image/png" || result.Width != 12 || result.Height != 8 ||
+		result.Bytes != len(data) || result.Sandbox != "desktop" {
+		t.Fatalf("unexpected image upload receipt: %+v", result)
+	}
+	uploaded, err := os.ReadFile(filepath.Join(dir, "uploaded"))
+	if err != nil || !bytes.Equal(uploaded, data) {
+		t.Fatalf("original image was not uploaded intact: read error=%v", err)
+	}
+	dest, err := os.ReadFile(filepath.Join(dir, "dest"))
+	if err != nil || string(dest) != result.Path || !strings.HasSuffix(result.Path, ".png") {
+		t.Fatalf("unexpected sandbox destination: path=%q receipt=%q err=%v", dest, result.Path, err)
 	}
 }

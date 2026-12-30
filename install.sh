@@ -61,7 +61,12 @@ if [ -d "$ROOT/.github" ]; then cp -a "$ROOT/.github" "$STAGE/"; fi
 cp -a "$UPSTREAM/internal/vmdashboard/assets/vendor/novnc" "$STAGE/web/"
 cd "$STAGE"
 NET_VERSION=$(awk '$1=="golang.org/x/net" {print $2; exit}' "$UPSTREAM/go.mod"); [ -n "$NET_VERSION" ]
-printf '\nrequire golang.org/x/net %s // indirect\n' "$NET_VERSION" >> go.mod
+EXISTING_NET_VERSION=$(awk '$1=="golang.org/x/net" {print $2; exit}' go.mod)
+if [ -n "$EXISTING_NET_VERSION" ]; then
+ [ "$EXISTING_NET_VERSION" = "$NET_VERSION" ] || { echo "Release and NOCA x/net versions differ: $EXISTING_NET_VERSION / $NET_VERSION" >&2; exit 1; }
+else
+ printf '\nrequire golang.org/x/net %s // indirect\n' "$NET_VERSION" >> go.mod
+fi
 cp "$UPSTREAM/go.sum" go.sum
 # Verify exact direct versions via public checksum database; resolve transitive dependencies.
 GOPROXY=https://proxy.golang.org GOSUMDB=sum.golang.org GOPRIVATE= GONOSUMDB= GONOPROXY= GOINSECURE= go mod tidy

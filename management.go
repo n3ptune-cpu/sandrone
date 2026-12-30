@@ -129,6 +129,8 @@ type auditEvent struct {
 	Data json.RawMessage `json:"data"`
 }
 type activityRow struct {
+	Input  int    `json:"input_tokens,omitempty"`
+	Output int    `json:"output_tokens,omitempty"`
 	Seq    int64  `json:"seq"`
 	Time   string `json:"time,omitempty"`
 	Title  string `json:"title"`
@@ -172,6 +174,7 @@ func summarizeActivity(events []auditEvent) []activityRow {
 			row.Detail = d.Step
 		case "model_response":
 			row.Title = "Model response"
+			row.Input, row.Output = d.Usage.Input, d.Usage.Output
 			row.Detail = fmt.Sprintf("%d input · %d output tokens", d.Usage.Input, d.Usage.Output)
 		case "tool_started":
 			row.Title = "Running " + d.Tool
@@ -248,5 +251,5 @@ func activity(w http.ResponseWriter, r *http.Request) {
 		fail(w, 502, "Unexpected event format")
 		return
 	}
-	writeJSON(w, 200, map[string]any{"events": summarizeActivity(data.Events)})
+	writeJSON(w, 200, map[string]any{"events": summarizeActivity(data.Events), "server_ms": time.Now().UnixMilli()})
 }

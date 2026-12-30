@@ -182,7 +182,7 @@ def write_new(path, data):
 
 def copy_source(root, stage):
     # Fixed allowlist: no local configuration, .git, task history, or arbitrary web assets.
-    paths = [root/x for x in ('VERSION','UPGRADE_FROM','go.mod','Dockerfile.build','.gitignore','.dockerignore')]
+    paths = [root/x for x in ('VERSION','UPGRADE_FROM','go.mod','go.sum','Dockerfile.build','.gitignore','.dockerignore')]
     for pattern in ('*.go','*.py','*.sh','*.md','*.conf','*.ps1','web/index.html','web/app.js','web/style.css','.github/workflows/*.yml'):
         paths.extend(root.glob(pattern))
     for p in paths:
