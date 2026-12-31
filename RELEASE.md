@@ -2,6 +2,12 @@
 
 The repository is intended to contain source only, not operator secrets, NOCA runtime data, credentials, backups or task history. A source archive from this project contains the Sandrone application code, not a fully provisioned NOCA/OpenShell operator.
 
+## v0.9.0-dev.5 candidate from v0.9.0-dev.4
+
+Image tasks request the Sandrone MCP reader by default. No desktop transfer or separate vision endpoint is needed. Fresh installs offer registration. Upgrades preserve the operator registry and require a configured reader for image tasks. See README.md for setup and removal.
+
+Check discovery with `noca mcp check sandrone --sandbox <sandbox-id>`. Submit a fresh JPEG or PNG with a unique detail and confirm one reader invocation, accurate output and task completion. Check that the task made no desktop transfer. Test Pocket ID, live desktop and a text task before resuming schedules.
+
 ## v0.9.0-dev.4 candidate from v0.9.0-dev.3
 
 The composer previews images locally and passes sandbox file references to the agent. For visual questions the agent is asked to use native transfer and desktop screenshot tools. No independent inference request is made by the uploader. The desktop may retain a file copy. Review access before submitting sensitive images. The old vision environment is unused but preserved for rollback.

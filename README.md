@@ -1,6 +1,6 @@
 # Sandrone — Agent workspace and management
 
-Current development candidate: v0.9.0-dev.4 (upgrade from v0.9.0-dev.3). Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
+Current development candidate: v0.9.0-dev.5 (upgrade from v0.9.0-dev.4). Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
 
 A management UI for the actual NOCA installation, not a second agent runtime. Builds on v0.5.0 (NOCA v0.0.2, native regular sandboxes). It preserves the original deployment, HTTPS authentication, model routes, VNC password, task history, and operator user service.
 
@@ -76,7 +76,11 @@ Administrators can upload one nonempty file up to 8 MiB into a ready, idle nativ
 
 This branch uses NOCA sandbox uploads only. The task receives a file reference. Uploading does not create a screenshot observation or provide image pixels to the reasoning model. NOCA handles desktop screenshots through its native tools. Test those separately using a known screen and a read-only screenshot task.
 
-Sandrone no longer sends images to a standalone model endpoint or reads SANDRONE_VISION_* settings. After verification, retire the dedicated vision drop-in and private environment file separately. The installer preserves these files for rollback. For visual questions the task asks NOCA to transfer the image to the linked desktop and inspect a viewer screenshot. This can leave a copy on the desktop and requires working SFTP, a viewer and a vision-capable route. A successful upload alone does not confirm analysis.
+Sandrone uploads the original file and asks NOCA to discover and call the sandbox-side Sandrone MCP reader once with the path and SHA-256. The tool returns image bytes to NOCA for model inference. Upload success only confirms staging. The model needs image support. The prompt requests no viewer, desktop transfer or retries. These instructions are not an access-control boundary.
+
+Fresh installations offer registration. For an existing installation without a reader, run `python3 setup_images.py <sandbox-id>` as the operator while idle. This adds an operator-wide registration, synchronizes the selected sandbox and checks discovery. It never replaces an existing registration. For another idle sandbox or a failed sync after registration, inspect `noca mcp list` and use `--existing` only with a trusted reader. A previously verified and synced reader needs no changes during this upgrade. To remove it, run `noca mcp remove sandrone` and `noca sandbox mcp sync <sandbox-id>` for each affected sandbox.
+
+The agent Python environment needs MCP and Pillow. The reader accepts only regular single-link Sandrone image files in /app/workspace matching the receipt and size limits. Receipts verify integrity and do not isolate users or tasks. Use trusted workspaces. Files and task artifacts can persist. Sandrone does not read SANDRONE_VISION_* settings. Upgrades leave old private environment files untouched.
 
 ## Optional in-chat OpenWebUI review (experimental)
 

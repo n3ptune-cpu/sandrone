@@ -102,3 +102,8 @@ fi
 systemctl --user enable nsx-agent-console.service
 printf '\nSandrone installed. Local recovery password (store securely):\n'; cat "$CFG/password"
 printf '\nSet up HTTPS using nginx-example.conf, and optionally run python3 %s/configure-pocket-id.py.\n' "$DEST"
+
+if read -r -p 'Register the Sandrone image tool in NOCA and sync the idle primary sandbox? [y/N]: ' IMAGES && [[ "$IMAGES" =~ ^[Yy]$ ]]; then
+ target=$(sed -n 's/^SANDRONE_PRIMARY_SANDBOX=//p' "$CFG/deployment.env")
+ python3 "$DEST/setup_images.py" "$target" || echo 'Application installed. Image setup incomplete. See README.md.' >&2
+fi

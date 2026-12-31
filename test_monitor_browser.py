@@ -85,6 +85,7 @@ if __name__ == "__main__":
                 page.set_input_files('#taskAttachment',dict(name='diagram.png',mimeType='image/png',buffer=png))
                 page.wait_for_function("document.querySelector('#attachmentPreview').naturalWidth===1 && !busy")
             attach()
+            assert 'when the task runs' in page.inner_text('#attachmentLabel')
             page.click('#attachmentRemove')
             assert page.is_hidden('#attachmentPreview')
             attach()
@@ -93,7 +94,9 @@ if __name__ == "__main__":
             page.wait_for_function("!busy")
             assert len(actions)==4 and actions[-1]["action"]=="start"
             q=actions[-1]["query"]
-            assert "transfer_artifact" in q and "inspect_image" in q and '/app/workspace/test.png' in q
+            assert "transfer_artifact" not in q and "image viewer" not in q
+            assert 'search_tools' in q and 'mcp_sandrone_read_image' in q and '0'*64 in q
+            assert "inspect_image" in q and '/app/workspace/test.png' in q
             assert 'IMAGE OBSERVATIONS' not in q and 'base64' not in q
             assert page.evaluate("displayQuery("+__import__('json').dumps(q)+")")=='diagram.png · Describe this image'
             assert page.is_hidden('#attachmentPreview')
