@@ -51,6 +51,10 @@ if __name__ == "__main__":
             task.update(used_requests=10,requests=[dict(id='choice',status='pending',payload=dict(question='Continue?'))])
             page.wait_for_selector('#approval button')
             assert not actions
+            assert page.evaluate("pollDelay(latest,true)===2000 && pollDelay({state:'running',checkpoint:{approve_tools:false}},true)===500")
+            page.evaluate("document.querySelector('#approval').replaceChildren(); delete document.querySelector('#approval').dataset.signature; render(latest)")
+            assert page.locator('#approval button').count()>0
+            assert page.evaluate("resultText({state:'failed',final:{conclusion:'model_http_502'}},'').includes('HTTP 502')")
             task.update(requests=[])
             page.wait_for_function("document.querySelector('#runStats').textContent.includes('pause requested')")
             page.wait_for_timeout(1700)

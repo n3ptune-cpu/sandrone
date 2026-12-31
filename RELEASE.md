@@ -2,6 +2,12 @@
 
 The repository is intended to contain source only, not operator secrets, NOCA runtime data, credentials, backups or task history. A source archive from this project contains the Sandrone application code, not a fully provisioned NOCA/OpenShell operator.
 
+## v0.9.0-dev.6 candidate from v0.9.0-dev.5
+
+The footer and Settings now use the embedded VERSION. Manual tasks poll sooner while running. The workspace defers routine history and activity reads during pending decisions. The response timer covers recording and resuming together. Image analysis requests a concise answer in one step. The Windows readiness script adds architecture, address and public host key checks without changing the target.
+
+Verify a manual approval and a fresh image after upgrading. Windows controller setup remains separate and experimental.
+
 ## v0.9.0-dev.5 candidate from v0.9.0-dev.4
 
 Image tasks request the Sandrone MCP reader by default. No desktop transfer or separate vision endpoint is needed. Fresh installs offer registration. Upgrades preserve the operator registry and require a configured reader for image tasks. See README.md for setup and removal.

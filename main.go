@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"io/fs"
 	"log"
@@ -24,6 +25,19 @@ import (
 
 //go:embed web
 var assets embed.FS
+
+//go:embed VERSION
+var buildVersion string
+
+func consolePage() string {
+	page, err := assets.ReadFile("web/index.html")
+	if err != nil {
+		panic(err)
+	}
+	return strings.ReplaceAll(string(page), "{{SANDRONE_VERSION}}", html.EscapeString(strings.TrimSpace(buildVersion)))
+}
+
+var consoleHTML = consolePage()
 
 var target = "desktop"
 var address = "127.0.0.1:17890"
@@ -308,7 +322,8 @@ func serve(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" || r.Method == "HEAD" {
 			name := "web" + r.URL.Path
 			if r.URL.Path == "/" {
-				name = "web/index.html"
+				http.ServeContent(w, r, "index.html", time.Time{}, strings.NewReader(consoleHTML))
+				return
 			}
 			st, e := fs.Stat(assets, name)
 			if e != nil || st.IsDir() {
