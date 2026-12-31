@@ -8,9 +8,9 @@ import (
 )
 
 func TestActivitySummary(t *testing.T) {
-	raw := json.RawMessage(`{"event":"model_request","step_id":"s2","timestamp":"2026-12-28T18:01:22Z","messages":[{"parts":[{"content":"state_expired private-prompt-123"}]}]}`)
+	raw := json.RawMessage(`{"event":"model_request","step_id":"s2","timestamp":"2026-12-28T18:01:22Z","messages":[{"parts":[{"part_kind":"retry-prompt","content":"Computer Interaction rejected the request: state_expired private-prompt-123"}]}]}`)
 	rows := summarizeActivity([]auditEvent{{Seq: 1, Kind: "audit", Data: raw}})
-	if len(rows) != 1 || rows[0].Title != "Desktop observation expired" {
+	if len(rows) != 1 || rows[0].Detail != "Desktop observation expired" || rows[0].Title != "Model request" {
 		t.Fatalf("unexpected rows: %+v", rows)
 	}
 	b, _ := json.Marshal(rows)
@@ -32,5 +32,28 @@ func TestBackendBoundaries(t *testing.T) {
 		if w.Code != tt.want {
 			t.Fatalf("%s: %d != %d", tt.path, w.Code, tt.want)
 		}
+	}
+}
+
+func TestRetryPrivacyAndTiming(t *testing.T) {
+	var events []auditEvent
+	for i, raw := range []string{
+		`{"event":"model_request","request_id":"r","timestamp":"2026-12-31T12:00:00Z","messages":[{"parts":[{"part_kind":"user-prompt","content":"Computer Interaction rejected the request: state_expired"}]}]}`,
+		`{"event":"tool_validation_error","tool":"computer_action","error":"private-payload"}`,
+		`{"event":"model_response","request_id":"r","timestamp":"2026-12-31T12:00:09.2Z","usage":{"input_tokens":42}}`,
+		`{"event":"model_request","messages":[{"parts":[{"part_kind":"retry-prompt","content":"Computer Interaction rejected the request: invalid_target private-payload"}]}]}`,
+		`{"event":"model_request","messages":[{"parts":[{"part_kind":"retry-prompt","content":"Plan rejected (invalid_result_reuse): private-payload"}]}]}`,
+	} {
+		events = append(events, auditEvent{Seq: int64(i), Data: json.RawMessage(raw)})
+	}
+	rows := summarizeActivity(events)
+	if len(rows) != 5 || rows[0].Level != "neutral" || rows[1].Level != "error" ||
+		rows[2].Input != 42 || !strings.Contains(rows[2].Detail, "9.2s") ||
+		!strings.Contains(rows[3].Detail, "Invalid desktop") || !strings.Contains(rows[4].Detail, "Planner") {
+		t.Fatalf("unexpected activity: %+v", rows)
+	}
+	out, _ := json.Marshal(rows)
+	if strings.Contains(string(out), "private-payload") {
+		t.Fatal("private correction content leaked")
 	}
 }

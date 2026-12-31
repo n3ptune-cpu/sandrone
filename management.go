@@ -68,7 +68,7 @@ func management(w http.ResponseWriter, r *http.Request) {
 		stats["disk_total"] = disk.Blocks * uint64(disk.Bsize)
 		stats["disk_available"] = disk.Bavail * uint64(disk.Bsize)
 	}
-	out := map[string]any{"version": "0.8.0", "target": pair.Sandbox, "checks": checks, "resources": stats, "sampled_at": time.Now().UTC(), "vnc_credential_configured": false}
+	out := map[string]any{"version": strings.TrimSpace(buildVersion), "target": pair.Sandbox, "checks": checks, "resources": stats, "sampled_at": time.Now().UTC(), "vnc_credential_configured": false}
 	if m, e := loadMapping(pair.VM); e == nil {
 		out["vnc_credential_configured"] = m.Password != ""
 	}
@@ -138,12 +138,48 @@ type activityRow struct {
 	Level  string `json:"level"`
 }
 
+// Only classify correction messages. Never return prompts, arguments or rejected text.
+func correctionLabel(raw json.RawMessage) string {
+	var messages []struct {
+		Parts []struct {
+			Kind    string          `json:"part_kind"`
+			Content json.RawMessage `json:"content"`
+		} `json:"parts"`
+	}
+	if json.Unmarshal(raw, &messages) != nil {
+		return ""
+	}
+	for _, message := range messages {
+		for _, part := range message.Parts {
+			if part.Kind != "retry-prompt" {
+				continue
+			}
+			var reason string
+			if json.Unmarshal(part.Content, &reason) != nil {
+				continue
+			}
+			switch {
+			case strings.HasPrefix(reason, "Computer Interaction rejected the request: state_expired"):
+				return "Desktop observation expired"
+			case strings.HasPrefix(reason, "Computer Interaction rejected the request: invalid_target"):
+				return "Invalid desktop target or key"
+			case strings.HasPrefix(reason, "Plan rejected (invalid_result_reuse)"):
+				return "Planner retried an incomplete step as completed"
+			}
+		}
+	}
+	return ""
+}
+
 func summarizeActivity(events []auditEvent) []activityRow {
 	rows := make([]activityRow, 0, len(events))
+	started := make(map[string]time.Time)
 	for _, e := range events {
 		// Decode only the metadata needed for the timeline, never model prompts or private reasoning.
 		var d struct {
 			Event     string          `json:"event"`
+			RequestID string          `json:"request_id"`
+			CallID    string          `json:"call_id"`
 			Timestamp string          `json:"timestamp"`
 			Step      string          `json:"step_id"`
 			Tool      string          `json:"tool"`
@@ -167,6 +203,18 @@ func summarizeActivity(events []auditEvent) []activityRow {
 		}
 		if event == "" {
 			event = e.Type
+		}
+		// Match only events present in this window. A queued request is not a start.
+		key := ""
+		switch event {
+		case "model_request", "model_response", "model_error":
+			if d.RequestID != "" {
+				key = "model/" + d.RequestID
+			}
+		case "tool_started", "tool_finished", "tool_error":
+			if d.CallID != "" {
+				key = "tool/" + d.CallID
+			}
 		}
 		switch event {
 		case "model_request_started", "model_request":
@@ -196,6 +244,17 @@ func summarizeActivity(events []auditEvent) []activityRow {
 					row.Level = "ok"
 				}
 			}
+		case "tool_validation_error", "tool_error":
+			row.Level = "error"
+			row.Title = "Tool validation failed · " + d.Tool
+			row.Detail = "Check the action fields and argument types"
+			if event == "tool_error" {
+				row.Title = "Tool failed · " + d.Tool
+				row.Detail = "Check the last observation before retrying"
+			}
+		case "model_error":
+			row.Title = "Model request failed"
+			row.Level = "error"
 		case "request_queued":
 			row.Title = "Waiting for operator input"
 			row.Level = "warn"
@@ -211,10 +270,19 @@ func summarizeActivity(events []auditEvent) []activityRow {
 		default:
 			continue
 		}
-		if event == "model_request" && strings.Contains(string(d.Messages), "state_expired") {
-			row.Title = "Desktop observation expired"
-			row.Detail = "Refresh state before input"
-			row.Level = "warn"
+		if event == "model_request" {
+			if label := correctionLabel(d.Messages); label != "" {
+				row.Detail = label
+				row.Level = "warn"
+			}
+		}
+		if stamp, err := time.Parse(time.RFC3339Nano, d.Timestamp); err == nil && key != "" {
+			if event == "model_request" || event == "tool_started" {
+				started[key] = stamp
+			} else if start, ok := started[key]; ok && !stamp.Before(start) {
+				row.Detail = strings.TrimSpace(fmt.Sprintf("%s  %.1fs", row.Detail, stamp.Sub(start).Seconds()))
+				delete(started, key)
+			}
 		}
 		rows = append(rows, row)
 	}

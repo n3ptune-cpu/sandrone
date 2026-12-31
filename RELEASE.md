@@ -2,6 +2,15 @@
 
 The repository is intended to contain source only, not operator secrets, NOCA runtime data, credentials, backups or task history. A source archive from this project contains the Sandrone application code, not a fully provisioned NOCA/OpenShell operator.
 
+## v0.9.0-dev.7 candidate from v0.9.0-dev.6
+
+- In Agent workspace, enable **Desktop guidance** once per browser and workspace for new graphical tasks. This adds visible, reviewable workflow advice to the raw task query. Leave it off for other workloads. Files, live guidance, scheduled jobs and external clients retain their original paths.
+- The activity feed shows validation failures, rejected targets, expired observations and planner corrections. Request and tool timings use matching event IDs within the current activity window. Step token counts include cached input and exclude separate planning calls.
+- Retry exhaustion and failed replanning now appear together when both are reported. Check the desktop for partial changes before retrying.
+- Guidance cannot enforce model responses, extend observation lifetimes, or modify NVIDIA's retry budget. No model routes, privileges or approval settings change.
+
+Before release, run the Go and browser suites with dependencies installed, plus `node test_desktop_guidance.cjs`. Verify ordinary Notepad typing, selection and multiline input in a disposable document with guidance enabled. Compare with guidance off. Check for duplicate text and use the persisted task events to verify action arguments.
+
 ## v0.9.0-dev.6 candidate from v0.9.0-dev.5
 
 The footer and Settings now use the embedded VERSION. Manual tasks poll sooner while running. The workspace defers routine history and activity reads during pending decisions. The response timer covers recording and resuming together. Image analysis requests a concise answer in one step. The Windows readiness script adds architecture, address and public host key checks without changing the target.

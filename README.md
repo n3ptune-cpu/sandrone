@@ -1,6 +1,6 @@
 # Sandrone — Agent workspace and management
 
-Current development candidate: v0.9.0-dev.6 (upgrade from v0.9.0-dev.5). Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
+Current development candidate: v0.9.0-dev.7 (upgrade from v0.9.0-dev.6). Linux is the CI-tested platform; Windows and macOS targets are experimental. See [RELEASE.md](RELEASE.md) for native migration and signing instructions.
 
 A management UI for the actual NOCA installation, not a second agent runtime. Builds on v0.5.0 (NOCA v0.0.2, native regular sandboxes). It preserves the original deployment, HTTPS authentication, model routes, VNC password, task history, and operator user service.
 

@@ -88,7 +88,12 @@ if __name__ == "__main__":
             def attach():
                 page.set_input_files('#taskAttachment',dict(name='diagram.png',mimeType='image/png',buffer=png))
                 page.wait_for_function("document.querySelector('#attachmentPreview').naturalWidth===1 && !busy")
+            page.check('#desktopHints')
+            page.reload()
+            page.wait_for_function("latest?.state==='completed' && !polling")
+            assert page.is_checked('#desktopHints')
             attach()
+            assert page.is_disabled('#desktopHints')
             assert 'when the task runs' in page.inner_text('#attachmentLabel')
             page.click('#attachmentRemove')
             assert page.is_hidden('#attachmentPreview')
@@ -101,6 +106,7 @@ if __name__ == "__main__":
             assert "transfer_artifact" not in q and "image viewer" not in q
             assert 'search_tools' in q and 'mcp_sandrone_read_image' in q and '0'*64 in q
             assert "inspect_image" in q and '/app/workspace/test.png' in q
+            assert 'Desktop guidance' not in q
             assert 'IMAGE OBSERVATIONS' not in q and 'base64' not in q
             assert page.evaluate("displayQuery("+__import__('json').dumps(q)+")")=='diagram.png · Describe this image'
             assert page.is_hidden('#attachmentPreview')
